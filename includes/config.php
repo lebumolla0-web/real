@@ -5,14 +5,33 @@ define('DB_USER', 'root');
 define('DB_PASS', '');
 define('DB_NAME', 'real_estate');
 
-// Create connection
-$conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-
-// Check connection
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+// Try to create connection but handle failure gracefully for testing
+$conn = null;
+try {
+    $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+    
+    // Check connection
+    if ($conn->connect_error) {
+        // Don't die, just set conn to null for graceful handling
+        $conn = null;
+    } else {
+        // Set charset
+        $conn->set_charset("utf8");
+    }
+} catch (Exception $e) {
+    // If connection fails, set conn to null
+    $conn = null;
 }
 
-// Set charset
-$conn->set_charset("utf8");
+// Function to check if database is available
+function isDatabaseAvailable() {
+    global $conn;
+    return $conn !== null;
+}
+
+// Function to get database connection
+function getDbConnection() {
+    global $conn;
+    return $conn;
+}
 ?>

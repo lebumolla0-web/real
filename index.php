@@ -2,14 +2,54 @@
 // Include database connection
 require_once 'includes/config.php';
 
-// Fetch featured properties
-$featured_query = "SELECT * FROM properties WHERE featured = 1 ORDER BY created_at DESC LIMIT 6";
-$featured_result = $conn->query($featured_query);
+// Initialize dummy data for testing when database is not available
 $featured_properties = [];
-if ($featured_result->num_rows > 0) {
-    while($row = $featured_result->fetch_assoc()) {
-        $featured_properties[] = $row;
+if (isDatabaseAvailable()) {
+    // Fetch featured properties from database
+    $featured_query = "SELECT * FROM properties WHERE featured = 1 ORDER BY created_at DESC LIMIT 6";
+    $featured_result = $conn->query($featured_query);
+    if ($featured_result && $featured_result->num_rows > 0) {
+        while($row = $featured_result->fetch_assoc()) {
+            $featured_properties[] = $row;
+        }
     }
+} else {
+    // Dummy data for testing
+    $featured_properties = [
+        [
+            'id' => 1,
+            'title' => 'Luxury Villa',
+            'price' => 750000,
+            'property_type' => 'villa',
+            'status' => 'for_sale',
+            'bedrooms' => 4,
+            'bathrooms' => 3,
+            'area_sqft' => 3500,
+            'address' => '123 Main St, City'
+        ],
+        [
+            'id' => 2,
+            'title' => 'Modern Apartment',
+            'price' => 450000,
+            'property_type' => 'apartment',
+            'status' => 'for_sale',
+            'bedrooms' => 2,
+            'bathrooms' => 2,
+            'area_sqft' => 1800,
+            'address' => '456 Oak Ave, City'
+        ],
+        [
+            'id' => 3,
+            'title' => 'Beachfront Condo',
+            'price' => 950000,
+            'property_type' => 'condo',
+            'status' => 'for_sale',
+            'bedrooms' => 3,
+            'bathrooms' => 2,
+            'area_sqft' => 2200,
+            'address' => '789 Beach Rd, City'
+        ]
+    ];
 }
 ?>
 

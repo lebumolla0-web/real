@@ -2,13 +2,21 @@
 // Include database connection
 require_once 'includes/config.php';
 
-// Fetch all properties
-$query = "SELECT * FROM properties ORDER BY created_at DESC";
-$result = $conn->query($query);
+// Fetch all properties with error handling
 $properties = [];
-if ($result->num_rows > 0) {
-    while($row = $result->fetch_assoc()) {
-        $properties[] = $row;
+if (isDatabaseAvailable()) {
+    $stmt = $conn->prepare("SELECT * FROM properties ORDER BY created_at DESC");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            while($row = $result->fetch_assoc()) {
+                $properties[] = $row;
+            }
+        }
+        $stmt->close();
+    } else {
+        error_log("Failed to prepare properties query");
     }
 }
 ?>

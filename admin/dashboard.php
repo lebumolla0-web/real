@@ -4,52 +4,78 @@ require_once '../includes/config.php';
 
 // Check if user is logged in
 session_start();
-if (!isset($_SESSION['user_id'])) {
+if (!isLoggedIn()) {
     header("Location: login.php");
     exit();
 }
 
-// Get dashboard statistics
+// Get dashboard statistics with error handling
 $total_properties = 0;
 $for_sale_count = 0;
 $for_rent_count = 0;
 $featured_count = 0;
-
-$sql = "SELECT COUNT(*) as total FROM properties";
-$result = $conn->query($sql);
-if ($result->num_rows > 0) {
-    $row = $result->fetch_assoc();
-    $total_properties = $row['total'];
-}
-
-$sql = "SELECT COUNT(*) as total FROM properties WHERE status = 'for_sale'";
-$result = $conn->query($sql);
-if ($result->num_rows > 0) {
-    $row = $result->fetch_assoc();
-    $for_sale_count = $row['total'];
-}
-
-$sql = "SELECT COUNT(*) as total FROM properties WHERE status = 'for_rent'";
-$result = $conn->query($sql);
-if ($result->num_rows > 0) {
-    $row = $result->fetch_assoc();
-    $for_rent_count = $row['total'];
-}
-
-$sql = "SELECT COUNT(*) as total FROM properties WHERE featured = 1";
-$result = $conn->query($sql);
-if ($result->num_rows > 0) {
-    $row = $result->fetch_assoc();
-    $featured_count = $row['total'];
-}
-
-// Get recent properties
 $recent_properties = [];
-$sql = "SELECT * FROM properties ORDER BY created_at DESC LIMIT 5";
-$result = $conn->query($sql);
-if ($result->num_rows > 0) {
-    while($row = $result->fetch_assoc()) {
-        $recent_properties[] = $row;
+
+if (isDatabaseAvailable()) {
+    // Total properties
+    $stmt = $conn->prepare("SELECT COUNT(*) as total FROM properties");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $total_properties = $row['total'];
+        }
+        $stmt->close();
+    }
+
+    // For sale properties
+    $stmt = $conn->prepare("SELECT COUNT(*) as total FROM properties WHERE status = 'for_sale'");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $for_sale_count = $row['total'];
+        }
+        $stmt->close();
+    }
+
+    // For rent properties
+    $stmt = $conn->prepare("SELECT COUNT(*) as total FROM properties WHERE status = 'for_rent'");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $for_rent_count = $row['total'];
+        }
+        $stmt->close();
+    }
+
+    // Featured properties
+    $stmt = $conn->prepare("SELECT COUNT(*) as total FROM properties WHERE featured = 1");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            $row = $result->fetch_assoc();
+            $featured_count = $row['total'];
+        }
+        $stmt->close();
+    }
+
+    // Recent properties
+    $stmt = $conn->prepare("SELECT * FROM properties ORDER BY created_at DESC LIMIT 5");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            while($row = $result->fetch_assoc()) {
+                $recent_properties[] = $row;
+            }
+        }
+        $stmt->close();
     }
 }
 ?>
@@ -128,10 +154,10 @@ if ($result->num_rows > 0) {
                                             </ul>
                                             <ul class="navbar-nav user-option">
                                                 <li class="nav-item">
-                                                    <a class="nav-link" href="#">Welcome, Admin</a>
+                                                    <a class="nav-link" href="#">Welcome, <?php echo isset($_SESSION['username']) ? safeOutput($_SESSION['username']) : 'Admin'; ?></a>
                                                 </li>
                                                 <li class="nav-item">
-                                                    <a class="nav-link" href="#"><img src="../assets/images/user1.jpg" alt=""> Admin</a>
+                                                    <a class="nav-link" href="#"><img src="../assets/images/user1.jpg" alt=""> <?php echo isset($_SESSION['username']) ? safeOutput($_SESSION['username']) : 'Admin'; ?></a>
                                                 </li>
                                             </ul>
                                         </div>
@@ -227,19 +253,25 @@ if ($result->num_rows > 0) {
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                <?php foreach ($recent_properties as $prop): ?>
-                                                <tr>
-                                                    <td><?php echo htmlspecialchars($prop['title']); ?></td>
-                                                    <td>
-                                                        <?php if ($prop['status'] == 'for_sale'): ?>
-                                                            <span class="badge bg-success">For Sale</span>
-                                                        <?php else: ?>
-                                                            <span class="badge bg-primary">For Rent</span>
-                                                        <?php endif; ?>
-                                                    </td>
-                                                    <td><?php echo date('M j, Y', strtotime($prop['created_at'])); ?></td>
-                                                </tr>
-                                                <?php endforeach; ?>
+                                                <?php if (!empty($recent_properties)): ?>
+                                                    <?php foreach ($recent_properties as $prop): ?>
+                                                    <tr>
+                                                        <td><?php echo htmlspecialchars($prop['title']); ?></td>
+                                                        <td>
+                                                            <?php if ($prop['status'] == 'for_sale'): ?>
+                                                                <span class="badge bg-success">For Sale</span>
+                                                            <?php else: ?>
+                                                                <span class="badge bg-primary">For Rent</span>
+                                                            <?php endif; ?>
+                                                        </td>
+                                                        <td><?php echo date('M j, Y', strtotime($prop['created_at'])); ?></td>
+                                                    </tr>
+                                                    <?php endforeach; ?>
+                                                <?php else: ?>
+                                                    <tr>
+                                                        <td colspan="3" class="text-center">No recent properties found</td>
+                                                    </tr>
+                                                <?php endif; ?>
                                             </tbody>
                                         </table>
                                     </div>
@@ -251,7 +283,9 @@ if ($result->num_rows > 0) {
                                     <ul class="list-unstyled">
                                         <li class="mb-2 d-flex justify-content-between">
                                             <span>Database Connection:</span>
-                                            <span class="text-success">Connected</span>
+                                            <span class="text-<?php echo isDatabaseAvailable() ? 'success' : 'danger'; ?>">
+                                                <?php echo isDatabaseAvailable() ? 'Connected' : 'Disconnected'; ?>
+                                            </span>
                                         </li>
                                         <li class="mb-2 d-flex justify-content-between">
                                             <span>Properties Count:</span>

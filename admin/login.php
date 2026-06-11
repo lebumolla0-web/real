@@ -15,33 +15,54 @@ $error = "";
 
 // Handle form submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $username = $_POST['username'];
-    $password = $_POST['password'];
+    // Validate inputs
+    $username = isset($_POST['username']) ? trim($_POST['username']) : '';
+    $password = isset($_POST['password']) ? $_POST['password'] : '';
     
-    // Prepare and execute the select statement
-    $stmt = $conn->prepare("SELECT id, username, password, role FROM users WHERE username = ? OR email = ?");
-    $stmt->bind_param("ss", $username, $username);
-    $stmt->execute();
-    $result = $stmt->get_result();
+    // Sanitize inputs
+    $username = filter_var($username, FILTER_SANITIZE_STRING);
     
-    if ($result->num_rows > 0) {
-        $user = $result->fetch_assoc();
-        
-        // Verify password (assuming passwords are hashed)
-        if (password_verify($password, $user['password'])) {
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['username'] = $user['username'];
-            $_SESSION['role'] = $user['role'];
+    if (empty($username) || empty($password)) {
+        $error = "Please fill in all fields";
+    } elseif (isDatabaseAvailable()) {
+        // Prepare and execute the select statement
+        $stmt = $conn->prepare("SELECT id, username, password, role FROM users WHERE username = ? OR email = ?");
+        if ($stmt) {
+            $stmt->bind_param("ss", $username, $username);
+            $stmt->execute();
+            $result = $stmt->get_result();
             
-            header("Location: dashboard.php");
-            exit();
+            if ($result->num_rows > 0) {
+                $user = $result->fetch_assoc();
+                
+                // Verify password
+                if (password_verify($password, $user['password'])) {
+                    $_SESSION['user_id'] = $user['id'];
+                    $_SESSION['username'] = $user['username'];
+                    $_SESSION['role'] = $user['role'];
+                    
+                    // Log login event
+                    error_log("User login successful: " . $user['username']);
+                    
+                    header("Location: dashboard.php");
+                    exit();
+                } else {
+                    error_log("Failed login attempt for username: " . $username);
+                    $error = "Invalid username or password";
+                }
+            } else {
+                error_log("Failed login attempt for non-existent user: " . $username);
+                $error = "Invalid username or password";
+            }
+            $stmt->close();
         } else {
-            $error = "Invalid username or password";
+            error_log("Failed to prepare login query for user: " . $username);
+            $error = "System error. Please try again.";
         }
     } else {
-        $error = "Invalid username or password";
+        error_log("Database connection failed during login attempt");
+        $error = "System error. Please try again.";
     }
-    $stmt->close();
 }
 ?>
 

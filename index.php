@@ -6,12 +6,18 @@ require_once 'includes/config.php';
 $featured_properties = [];
 if (isDatabaseAvailable()) {
     // Fetch featured properties from database
-    $featured_query = "SELECT * FROM properties WHERE featured = 1 ORDER BY created_at DESC LIMIT 6";
-    $featured_result = $conn->query($featured_query);
-    if ($featured_result && $featured_result->num_rows > 0) {
-        while($row = $featured_result->fetch_assoc()) {
-            $featured_properties[] = $row;
+    $stmt = $conn->prepare("SELECT * FROM properties WHERE featured = 1 ORDER BY created_at DESC LIMIT 6");
+    if ($stmt) {
+        $stmt->execute();
+        $result = $stmt->get_result();
+        if ($result && $result->num_rows > 0) {
+            while($row = $result->fetch_assoc()) {
+                $featured_properties[] = $row;
+            }
         }
+        $stmt->close();
+    } else {
+        error_log("Failed to prepare featured properties query");
     }
 } else {
     // Dummy data for testing

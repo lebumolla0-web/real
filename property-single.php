@@ -2,21 +2,27 @@
 // Include database connection
 require_once 'includes/config.php';
 
-// Get property ID from URL
-$property_id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+// Get property ID from URL with validation
+$property_id = isset($_GET['id']) ? filter_var($_GET['id'], FILTER_VALIDATE_INT) : 0;
 
-// Fetch property details
+// Fetch property details with error handling
 $property = null;
-if ($property_id > 0) {
+if ($property_id > 0 && isDatabaseAvailable()) {
     $stmt = $conn->prepare("SELECT * FROM properties WHERE id = ?");
-    $stmt->bind_param("i", $property_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    
-    if ($result->num_rows > 0) {
-        $property = $result->fetch_assoc();
+    if ($stmt) {
+        $stmt->bind_param("i", $property_id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        if ($result && $result->num_rows > 0) {
+            $property = $result->fetch_assoc();
+        } else {
+            error_log("Property not found with ID: " . $property_id);
+        }
+        $stmt->close();
+    } else {
+        error_log("Failed to prepare property query for ID: " . $property_id);
     }
-    $stmt->close();
 }
 ?>
 
